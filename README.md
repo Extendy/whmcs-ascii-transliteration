@@ -1,6 +1,6 @@
 # WHMCS UTF-8 to ASCII Transliteration Hook
 
-A lightweight PHP hook that converts Arabic and other UTF-8 text to printable ASCII in self-hosted WHMCS installations. It is useful when a domain registrar, payment gateway or other external integration requires ASCII contact or billing details and receives those details through WHMCS’s transliteration mechanism.
+A lightweight PHP hook that converts Arabic and other UTF-8 text to printable ASCII in self-hosted WHMCS installations. If a WHMCS domain registration fails because the registrar rejects non-ASCII characters in the customer’s name or address, the hook can convert those contact details when they pass through WHMCS’s transliteration mechanism. Payment gateways and other integrations can use the same mechanism when they require ASCII contact or billing details.
 
 For example, it can convert `محمد الشناق` to `mhmd alshnaq` and `شارع التحلية ١٢` to `shar althlyt 12`.
 
@@ -10,7 +10,7 @@ WHMCS discovers `hook_transliterate()` by name in `includes/hooks/` and calls it
 
 The function preserves printable ASCII input as supplied. For other input, it normalises whitespace, removes bidirectional formatting marks and applies the `Any-Latin; Latin-ASCII` rules from ICU through PHP’s Intl extension. If conversion fails or produces an empty or non-ASCII result, the hook returns the original input.
 
-The override applies wherever WHMCS uses its transliteration mechanism. Its effect on a specific registrar, payment gateway or provisioning module depends on how that module obtains its input. The hook transforms the value passed to it and leaves stored customer details intact.
+The override applies to any text passed through WHMCS’s transliteration mechanism. Domain registrar modules such as Enom and OpenSRS, payment gateways and hosting provisioning modules can use the override when they pass text through that mechanism. The hook leaves stored customer details intact.
 
 ## Scope and customer-approved registrant details
 
@@ -37,7 +37,7 @@ Automatic transliteration may produce a different spelling from the one the cust
 
 WHMCS loads the function automatically. No `add_hook()` registration is required.
 
-**`whmcs_ascii_transliteration.php` is the only file required in WHMCS.** You can keep `test-transliteration.php`, `arabic-samples.txt` and `non-latin-samples.txt` on your local machine.
+**`whmcs_ascii_transliteration.php` is the only file required in WHMCS.** Keep the test scripts and sample files on your local machine.
 
 To remove the override, move `whmcs_ascii_transliteration.php` out of `includes/hooks/`. WHMCS will resume using its default transliteration function.
 
@@ -47,6 +47,9 @@ Keep the hook, the test runner and whichever sample files you want to use in the
 
 ```bash
 php -l whmcs_ascii_transliteration.php
+
+# Check how the hook handles null, empty text, printable ASCII and conversion failure.
+php test-hook-behaviour.php
 
 # Run the default Arabic sample set.
 php test-transliteration.php
@@ -81,6 +84,7 @@ The standalone test verifies the hook’s output. An integration test verifies w
 ## Limitations
 
 - Transliteration approximates spelling. Prefer the customer’s approved Latin-script spelling when it is available.
+- If conversion leaves a non-ASCII character in the result, the hook returns the entire original value. For example, if ICU leaves the emoji in `محمد 🙂`, the hook returns `محمد 🙂` unchanged and the provider may still reject it.
 - Results can vary by ICU version and writing system. The multilingual sample set includes inputs that can remain unchanged and therefore produce exit code `1`.
 - Printable ASCII can include punctuation. Each provider may apply its own rules for allowed characters, field lengths and required values.
 
